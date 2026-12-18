@@ -76,6 +76,36 @@ class WorkspaceInvitationTest extends TestCase
         $this->assertDatabaseMissing('workspace_invitations', ['id' => $invitation->id]);
     }
 
+    public function test_guest_sees_invitation_guidance_and_returns_to_the_invitation_after_registration(): void
+    {
+        $token = bin2hex(random_bytes(32));
+        $invitation = WorkspaceInvitation::factory()->create([
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addDay(),
+        ]);
+        $invitationUrl = route('workspace-invitations.show', $token);
+
+        $this->get($invitationUrl)->assertRedirectToRoute('login');
+
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/Login')
+            ->where('workspaceInvitationPending', true));
+        $this->get(route('register'))->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/Register')
+            ->where('workspaceInvitationPending', true));
+
+        $this->post(route('register'), [
+            'name' => 'Invitee',
+            'email' => $invitation->email,
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertRedirect($invitationUrl);
+
+        $this->get($invitationUrl)->assertInertia(fn (Assert $page) => $page
+            ->component('Workspaces/AcceptInvitation')
+            ->where('workspace.id', $invitation->workspace_id));
+    }
+
     public function test_invitation_cannot_be_accepted_by_a_different_email(): void
     {
         $email = fake()->unique()->safeEmail();
@@ -89,14 +119,38 @@ class WorkspaceInvitationTest extends TestCase
             'expires_at' => now()->addDay(),
         ]);
 
-        $this->actingAs($user)
-            ->post(route('workspace-invitations.accept', $token))
-            ->assertNotFound();
+        $invitationUrl = route('workspace-invitations.show', $token);
+
+        $this->actingAs($user)->get($invitationUrl)
+            ->assertNotFound()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Workspaces/InvitationUnavailable')
+                ->where('switchAccountToken', $token)
+                ->missing('workspace')
+                ->missing('email'));
+
+        $this->post(route('workspace-invitations.accept', $token))
+            ->assertRedirect($invitationUrl);
 
         $this->assertDatabaseMissing('workspace_user', [
             'workspace_id' => $workspace->id,
             'user_id' => $user->id,
         ]);
+
+        $invitee = User::factory()->create(['email' => $email]);
+
+        $this->post(route('logout'), ['invitation_token' => $token])
+            ->assertRedirect($invitationUrl);
+        $this->assertGuest();
+        $this->get($invitationUrl)->assertRedirectToRoute('login');
+        $this->post(route('login'), [
+            'email' => $invitee->email,
+            'password' => 'password',
+        ])->assertRedirect($invitationUrl);
+
+        $this->get($invitationUrl)->assertInertia(fn (Assert $page) => $page
+            ->component('Workspaces/AcceptInvitation')
+            ->where('workspace.id', $workspace->id));
     }
 
     public function test_expired_invitation_cannot_be_accepted(): void
@@ -113,6 +167,27 @@ class WorkspaceInvitationTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('workspace-invitations.accept', $token))
-            ->assertNotFound();
+            ->assertRedirectToRoute('workspace-invitations.show', $token);
+
+        $this->get(route('workspace-invitations.show', $token))
+            ->assertNotFound()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Workspaces/InvitationUnavailable')
+                ->where('switchAccountToken', null)
+                ->missing('workspace'));
+    }
+
+    public function test_guest_with_an_invalid_link_sees_recovery_without_having_to_log_in(): void
+    {
+        $this->get(route('workspace-invitations.show', str_repeat('a', 64)))
+            ->assertNotFound()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Workspaces/InvitationUnavailable')
+                ->where('signedIn', false)
+                ->where('switchAccountToken', null));
+
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/Login')
+            ->where('workspaceInvitationPending', false));
     }
 }

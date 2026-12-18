@@ -72,7 +72,6 @@ Route::post('/workspaces/{workspace}/invitations', [WorkspaceInvitationControlle
     ->name('workspaces.invitations.store');
 
 Route::get('/workspace-invitations/{token}', [WorkspaceInvitationController::class, 'show'])
-    ->middleware(['auth', 'verified'])
     ->name('workspace-invitations.show');
 
 Route::post('/workspace-invitations/{token}', [WorkspaceInvitationController::class, 'accept'])

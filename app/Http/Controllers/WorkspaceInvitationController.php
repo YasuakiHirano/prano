@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
-use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response;
 
 class WorkspaceInvitationController extends Controller
 {
@@ -38,20 +38,31 @@ class WorkspaceInvitationController extends Controller
     public function show(Request $request, string $token): Response
     {
         $invitation = $this->findInvitation($token);
-        abort_unless($invitation && $invitation->expires_at->isFuture(), 404);
-        abort_unless(mb_strtolower($request->user()->email) === $invitation->email, 404);
+        if (! $invitation) {
+            return $this->unavailable($request);
+        }
+
+        $user = $request->user();
+        if (! $user) {
+            return redirect()->guest(route('login'));
+        }
+
+        if (mb_strtolower($user->email) !== $invitation->email) {
+            return $this->unavailable($request, $token);
+        }
 
         return Inertia::render('Workspaces/AcceptInvitation', [
             'workspace' => $invitation->workspace->only(['id', 'name']),
             'token' => $token,
-        ]);
+        ])->toResponse($request);
     }
 
     public function accept(Request $request, string $token): RedirectResponse
     {
         $invitation = $this->findInvitation($token);
-        abort_unless($invitation && $invitation->expires_at->isFuture(), 404);
-        abort_unless(mb_strtolower($request->user()->email) === $invitation->email, 404);
+        if (! $invitation || mb_strtolower($request->user()->email) !== $invitation->email) {
+            return to_route('workspace-invitations.show', $token);
+        }
 
         DB::transaction(function () use ($invitation, $request): void {
             $invitation->workspace->members()->syncWithoutDetaching([
@@ -68,6 +79,15 @@ class WorkspaceInvitationController extends Controller
         return WorkspaceInvitation::query()
             ->with('workspace:id,name')
             ->where('token_hash', hash('sha256', $token))
+            ->where('expires_at', '>', now())
             ->first();
+    }
+
+    private function unavailable(Request $request, ?string $switchAccountToken = null): Response
+    {
+        return Inertia::render('Workspaces/InvitationUnavailable', [
+            'switchAccountToken' => $switchAccountToken,
+            'signedIn' => $request->user() !== null,
+        ])->toResponse($request)->setStatusCode(404);
     }
 }

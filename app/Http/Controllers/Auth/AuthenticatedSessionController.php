@@ -41,11 +41,19 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $invitationToken = $request->validate([
+            'invitation_token' => ['sometimes', 'required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
+        ])['invitation_token'] ?? null;
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
+
+        if ($invitationToken !== null) {
+            return to_route('workspace-invitations.show', $invitationToken);
+        }
 
         return redirect('/');
     }

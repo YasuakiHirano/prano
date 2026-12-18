@@ -4,7 +4,7 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
 export default function Login({
@@ -14,6 +14,7 @@ export default function Login({
     status?: string;
     canResetPassword: boolean;
 }) {
+    const { workspaceInvitationPending } = usePage().props;
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -117,12 +118,14 @@ export default function Login({
                 </div>
             </form>
 
-            <p className="mt-6 text-center text-sm text-slate-500">
-                はじめて利用する方は{' '}
-                <Link href={route('register')} className="font-semibold text-emerald-700 hover:text-emerald-800">
-                    新規登録
-                </Link>
-            </p>
+            {!workspaceInvitationPending && (
+                <p className="mt-6 text-center text-sm text-slate-500">
+                    はじめて利用する方は{' '}
+                    <Link href={route('register')} className="font-semibold text-emerald-700 hover:text-emerald-800">
+                        新規登録
+                    </Link>
+                </p>
+            )}
         </GuestLayout>
     );
 }

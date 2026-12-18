@@ -23,6 +23,7 @@ export type PageProps<
         user: User;
     };
     workspaces: NavigationWorkspace[];
+    workspaceInvitationPending: boolean;
     flash: {
         status?: string;
     };

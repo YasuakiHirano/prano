@@ -41,6 +41,7 @@ class WorkspaceInvitationNotification extends Notification
             ->greeting("{$this->workspace->name} に招待されました")
             ->line('Pranoでワークスペースのタスクを一緒に管理しましょう。')
             ->action('招待を確認する', route('workspace-invitations.show', $this->token))
+            ->line('この招待メールが届いたメールアドレスでログインまたは新規登録してください。')
             ->line('この招待リンクは7日間有効です。');
     }
 

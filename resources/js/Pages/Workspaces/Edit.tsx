@@ -100,16 +100,16 @@ export default function Edit({ workspace, members, invitations }: { workspace: W
                     </form>
                 </section>
 
-                <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
+                <section id="invite-members" aria-labelledby="invite-members-heading" tabIndex={-1} className="scroll-mt-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
                     <div>
                         <p className="text-sm font-semibold text-emerald-700">チーム</p>
-                        <h2 className="mt-1 text-xl font-bold text-slate-950">メンバー</h2>
+                        <h2 id="invite-members-heading" className="mt-1 text-xl font-bold text-slate-950">メンバーを招待</h2>
                         <p className="mt-2 text-sm text-slate-500">メールアドレス宛に招待リンクを送信します。リンクの有効期限は7日間です。</p>
                     </div>
 
                     <form onSubmit={submitInvitation} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start">
                         <div className="flex-1">
-                            <label htmlFor="member-email" className="sr-only">招待するメールアドレス</label>
+                            <label htmlFor="member-email" className="mb-1.5 block text-sm font-medium text-slate-700">招待するメールアドレス</label>
                             <input
                                 id="member-email"
                                 type="email"
@@ -121,7 +121,7 @@ export default function Edit({ workspace, members, invitations }: { workspace: W
                             />
                             <InputError message={invitationForm.errors.email} className="mt-2" />
                         </div>
-                        <PrimaryButton disabled={invitationForm.processing} className="justify-center rounded-xl !bg-emerald-600 px-5 py-3 text-sm normal-case tracking-normal hover:!bg-emerald-700">
+                        <PrimaryButton disabled={invitationForm.processing} className="justify-center rounded-xl !bg-emerald-600 px-5 py-3 text-sm normal-case tracking-normal hover:!bg-emerald-700 sm:mt-6">
                             {invitationForm.processing ? '送信中…' : '招待を送信'}
                         </PrimaryButton>
                     </form>

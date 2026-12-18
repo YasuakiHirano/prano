@@ -224,7 +224,16 @@ export default function Dashboard({ auth, myTasks, status, workspaces }: Dashboa
                                             <span className="ms-auto rounded-full bg-white px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-100">
                                                 所属中
                                             </span>
-                                            {workspace.pivot.role === 'owner' && (
+                                        </div>
+                                        {workspace.pivot.role === 'owner' && (
+                                            <div className="mt-3 flex flex-wrap gap-2">
+                                                <Link
+                                                    href={`${route('workspaces.edit', workspace.id)}#invite-members`}
+                                                    aria-label={`${workspace.name}にメンバーを招待`}
+                                                    className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                                                >
+                                                    メンバーを招待
+                                                </Link>
                                                 <Link
                                                     href={route('workspaces.edit', workspace.id)}
                                                     aria-label={`${workspace.name}を編集`}
@@ -232,8 +241,8 @@ export default function Dashboard({ auth, myTasks, status, workspaces }: Dashboa
                                                 >
                                                     編集
                                                 </Link>
-                                            )}
-                                        </div>
+                                            </div>
+                                        )}
                                         <WorkspaceProjects workspace={workspace} />
                                     </li>
                                 ))}

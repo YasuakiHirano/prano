@@ -37,6 +37,8 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => $request->session()->get('status'),
             ],
+            'workspaceInvitationPending' => fn (): bool => $request->routeIs('login', 'register')
+                && Request::create($request->session()->get('url.intended', '/'))->is('workspace-invitations/*'),
             'workspaces' => fn (): array => $request->user()
                 ? $request->user()->workspaces()
                     ->with('projects:id,workspace_id,name,status')
