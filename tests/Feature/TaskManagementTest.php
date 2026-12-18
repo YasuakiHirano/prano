@@ -67,6 +67,7 @@ class TaskManagementTest extends TestCase
                 'description' => 'Collect the changes for release.',
                 'assigned_to' => $assignee->id,
                 'priority' => 'high',
+                'start_date' => '2026-11-27',
                 'due_at' => '2026-12-01',
                 'created_by' => $assignee->id,
                 'status' => 'done',
@@ -84,9 +85,79 @@ class TaskManagementTest extends TestCase
             'description' => 'Collect the changes for release.',
             'priority' => 'high',
             'status' => 'todo',
+            'start_date' => '2026-11-27',
             'due_at' => '2026-12-01 00:00:00',
             'completed_at' => null,
         ]);
+    }
+
+    public function test_gantt_shares_scheduled_and_unscheduled_tasks_and_returns_to_gantt_after_editing(): void
+    {
+        $member = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($member, ['role' => 'member']);
+        $project = Project::factory()->for($workspace)->create();
+        $task = Task::factory()->for($project)->create([
+            'start_date' => '2026-12-21',
+            'due_at' => '2026-12-24',
+            'created_at' => now(),
+        ]);
+        Task::factory()->for($project)->create(['due_at' => '2026-12-26', 'created_at' => now()->subDay()]);
+        Task::factory()->for($project)->create(['created_at' => now()->subDays(2)]);
+        $projectParameters = ['workspace' => $workspace, 'project' => $project, 'view' => 'gantt'];
+        $taskParameters = [...$projectParameters, 'task' => $task];
+        $ganttUrl = route('workspaces.projects.tasks.index', $projectParameters);
+
+        $this->actingAs($member)->get($ganttUrl)->assertInertia(fn (Assert $page) => $page
+            ->component('Tasks/Index')
+            ->where('view', 'gantt')
+            ->where('tasks.0.start_date', '2026-12-21')
+            ->where('tasks.0.due_at', '2026-12-24')
+            ->where('tasks.1.start_date', null)
+            ->where('tasks.1.due_at', '2026-12-26')
+            ->where('tasks.2.start_date', null)
+            ->where('tasks.2.due_at', null));
+
+        $this->get(route('workspaces.projects.tasks.edit', $taskParameters))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('returnToGantt', true)
+                ->where('task.start_date', '2026-12-21'));
+
+        $this->put(route('workspaces.projects.tasks.update', $taskParameters), [
+            'title' => $task->title,
+            'priority' => $task->priority,
+            'status' => $task->status,
+            'start_date' => '2026-12-23',
+            'due_at' => null,
+        ])->assertRedirect($ganttUrl);
+
+        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'start_date' => '2026-12-23', 'due_at' => null]);
+    }
+
+    public function test_task_due_date_cannot_be_before_its_start_date(): void
+    {
+        $member = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($member, ['role' => 'member']);
+        $project = Project::factory()->for($workspace)->create();
+        $task = Task::factory()->for($project)->create(['start_date' => '2026-12-23']);
+
+        $this->actingAs($member)->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
+            'title' => 'Invalid dates',
+            'priority' => 'normal',
+            'start_date' => '2026-12-23',
+            'due_at' => '2026-12-22',
+        ])->assertInvalid(['due_at']);
+
+        $this->put(route('workspaces.projects.tasks.update', [$workspace, $project, $task]), [
+            'title' => $task->title,
+            'priority' => 'normal',
+            'status' => 'todo',
+            'due_at' => '2026-12-22',
+        ])->assertInvalid(['due_at']);
+
+        $this->assertDatabaseCount('tasks', 1);
+        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'start_date' => '2026-12-23', 'due_at' => null]);
     }
 
     public function test_task_requires_a_title_and_an_assignee_from_the_workspace(): void

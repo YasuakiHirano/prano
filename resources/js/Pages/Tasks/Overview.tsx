@@ -1,5 +1,6 @@
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
+import TaskScheduleFields from '@/Components/TaskScheduleFields';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PageProps } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -77,6 +78,7 @@ export default function Overview({ scope, workspaces, tasks, status }: OverviewP
         description: '',
         assigned_to: '',
         priority: 'normal',
+        start_date: '',
         due_at: '',
     });
 
@@ -259,19 +261,7 @@ export default function Overview({ scope, workspaces, tasks, status }: OverviewP
                                 </div>
                             </div>
 
-                            <div>
-                                <label htmlFor="overview-task-due" className="text-sm font-medium text-slate-700">
-                                    期限（任意）
-                                </label>
-                                <input
-                                    id="overview-task-due"
-                                    type="date"
-                                    value={data.due_at}
-                                    onChange={(event) => setData('due_at', event.target.value)}
-                                    className="mt-2 w-full rounded-xl border-slate-200 px-4 py-3 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                />
-                                <InputError message={errors.due_at} className="mt-2" />
-                            </div>
+                            <TaskScheduleFields dates={data} errors={errors} onChange={(field, value) => setData(field, value)} />
 
                             <PrimaryButton
                                 className="justify-center rounded-xl !bg-emerald-600 px-5 py-3 text-sm normal-case tracking-normal hover:!bg-emerald-700 focus:!bg-emerald-700 focus:!ring-emerald-600 active:!bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"

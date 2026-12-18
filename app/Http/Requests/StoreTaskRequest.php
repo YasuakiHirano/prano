@@ -49,7 +49,16 @@ class StoreTaskRequest extends FormRequest
                     ->where('workspace_id', $workspaceId),
             ],
             'priority' => ['required', 'in:low,normal,high'],
-            'due_at' => ['nullable', 'date_format:Y-m-d'],
+            'start_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
+            'due_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['due_at.after_or_equal' => '期限は開始日以降の日付を指定してください。'];
     }
 }

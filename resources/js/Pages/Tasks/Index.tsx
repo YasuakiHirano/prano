@@ -1,5 +1,7 @@
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
+import TaskGantt from '@/Components/TaskGantt';
+import TaskScheduleFields from '@/Components/TaskScheduleFields';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { PageProps } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -22,7 +24,7 @@ type Member = {
 };
 
 type TaskStatus = 'todo' | 'in_progress' | 'done';
-type TaskView = 'list' | 'kanban';
+type TaskView = 'list' | 'kanban' | 'gantt';
 type TaskPriority = 'low' | 'normal' | 'high';
 
 type TaskItem = {
@@ -31,6 +33,7 @@ type TaskItem = {
     description: string | null;
     status: TaskStatus;
     priority: TaskPriority;
+    start_date: string | null;
     due_at: string | null;
     assignee: Member | null;
 };
@@ -54,6 +57,7 @@ const taskStatuses: TaskStatus[] = ['todo', 'in_progress', 'done'];
 const taskViews: { value: TaskView; label: string }[] = [
     { value: 'list', label: '一覧' },
     { value: 'kanban', label: 'カンバン' },
+    { value: 'gantt', label: 'ガント' },
 ];
 
 const statusStyles: Record<TaskStatus, string> = {
@@ -81,6 +85,7 @@ export default function Index({
         description: '',
         assigned_to: '',
         priority: 'normal',
+        start_date: '',
         due_at: '',
     });
 
@@ -138,7 +143,7 @@ export default function Index({
                             href={route('workspaces.projects.tasks.index', {
                                 workspace: workspace.id,
                                 project: project.id,
-                                ...(value === 'kanban' ? { view: value } : {}),
+                                ...(value === 'list' ? {} : { view: value }),
                             })}
                             aria-current={view === value ? 'page' : undefined}
                             preserveState
@@ -156,7 +161,9 @@ export default function Index({
                     </div>
                 )}
 
-                {view === 'kanban' ? (
+                {view === 'gantt' ? (
+                    <TaskGantt tasks={tasks} workspaceId={workspace.id} projectId={project.id} />
+                ) : view === 'kanban' ? (
                     <TaskKanban tasks={tasks} workspaceId={workspace.id} projectId={project.id} />
                 ) : (
                     <div className="grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
@@ -232,41 +239,25 @@ export default function Index({
                                     <InputError message={errors.assigned_to} className="mt-2" />
                                 </div>
 
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <div>
-                                        <label htmlFor="task-priority" className="text-sm font-medium text-slate-700">
-                                            優先度
-                                        </label>
-                                        <select
-                                            id="task-priority"
-                                            name="priority"
-                                            value={data.priority}
-                                            onChange={(event) => setData('priority', event.target.value)}
-                                            aria-invalid={Boolean(errors.priority)}
-                                            className="mt-2 w-full rounded-xl border-slate-200 px-4 py-3 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                        >
-                                            <option value="low">低</option>
-                                            <option value="normal">通常</option>
-                                            <option value="high">高</option>
-                                        </select>
-                                        <InputError message={errors.priority} className="mt-2" />
-                                    </div>
-                                    <div>
-                                        <label htmlFor="task-due-at" className="text-sm font-medium text-slate-700">
-                                            期限（任意）
-                                        </label>
-                                        <input
-                                            id="task-due-at"
-                                            name="due_at"
-                                            type="date"
-                                            value={data.due_at}
-                                            onChange={(event) => setData('due_at', event.target.value)}
-                                            aria-invalid={Boolean(errors.due_at)}
-                                            className="mt-2 w-full rounded-xl border-slate-200 px-4 py-3 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                        />
-                                        <InputError message={errors.due_at} className="mt-2" />
-                                    </div>
+                                <div>
+                                    <label htmlFor="task-priority" className="text-sm font-medium text-slate-700">
+                                        優先度
+                                    </label>
+                                    <select
+                                        id="task-priority"
+                                        name="priority"
+                                        value={data.priority}
+                                        onChange={(event) => setData('priority', event.target.value)}
+                                        aria-invalid={Boolean(errors.priority)}
+                                        className="mt-2 w-full rounded-xl border-slate-200 px-4 py-3 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                                    >
+                                        <option value="low">低</option>
+                                        <option value="normal">通常</option>
+                                        <option value="high">高</option>
+                                    </select>
+                                    <InputError message={errors.priority} className="mt-2" />
                                 </div>
+                                <TaskScheduleFields dates={data} errors={errors} onChange={(field, value) => setData(field, value)} />
 
                                 <PrimaryButton
                                     className="mt-1 justify-center rounded-xl !bg-emerald-600 px-5 py-3 text-sm normal-case tracking-normal hover:!bg-emerald-700 focus:!bg-emerald-700 focus:!ring-emerald-600 active:!bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"

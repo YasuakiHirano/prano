@@ -47,6 +47,7 @@ class WorkspaceTransferTest extends TestCase
             'assigned_to' => $owner->id,
             'status' => 'done',
             'priority' => 'high',
+            'start_date' => '2026-12-17',
             'due_at' => '2026-12-21',
             'completed_at' => '2026-12-20 10:30:00',
         ]);
@@ -93,6 +94,7 @@ class WorkspaceTransferTest extends TestCase
             'status' => 'done',
             'priority' => 'high',
             'assigned_to' => $owner->id,
+            'start_date' => '2026-12-17',
             'due_at' => '2026-12-21 00:00:00',
             'completed_at' => '2026-12-20 10:30:00',
         ]);

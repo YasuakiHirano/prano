@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['project_id', 'created_by', 'assigned_to', 'title', 'description', 'status', 'priority', 'due_at', 'completed_at'])]
+#[Fillable(['project_id', 'created_by', 'assigned_to', 'title', 'description', 'status', 'priority', 'start_date', 'due_at', 'completed_at'])]
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */
@@ -48,6 +48,7 @@ class Task extends Model
     protected function casts(): array
     {
         return [
+            'start_date' => 'immutable_date',
             'due_at' => 'immutable_datetime',
             'completed_at' => 'immutable_datetime',
         ];

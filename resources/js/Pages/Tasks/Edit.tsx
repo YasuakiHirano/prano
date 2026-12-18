@@ -1,6 +1,7 @@
 import DeleteResourceSection from '@/Components/DeleteResourceSection';
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
+import TaskScheduleFields from '@/Components/TaskScheduleFields';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -26,6 +27,7 @@ type Task = {
     description: string | null;
     status: 'todo' | 'in_progress' | 'done';
     priority: 'low' | 'normal' | 'high';
+    start_date: string | null;
     due_at: string | null;
     assigned_to: number | null;
 };
@@ -36,30 +38,35 @@ export default function Edit({
     task,
     members,
     canDelete,
+    returnToGantt,
 }: {
     workspace: Workspace;
     project: Project;
     task: Task;
     members: Member[];
     canDelete: boolean;
+    returnToGantt: boolean;
 }) {
+    const projectParameters = {
+        workspace: workspace.id,
+        project: project.id,
+        ...(returnToGantt ? { view: 'gantt' } : {}),
+    };
+    const taskParameters = { ...projectParameters, task: task.id };
     const { data, setData, put, processing, errors } = useForm({
         title: task.title,
         description: task.description ?? '',
         assigned_to: task.assigned_to?.toString() ?? '',
         priority: task.priority,
         status: task.status,
+        start_date: task.start_date ?? '',
         due_at: task.due_at ?? '',
     });
 
     const submit: FormEventHandler = (event) => {
         event.preventDefault();
 
-        put(route('workspaces.projects.tasks.update', {
-            workspace: workspace.id,
-            project: project.id,
-            task: task.id,
-        }));
+        put(route('workspaces.projects.tasks.update', taskParameters));
     };
 
     return (
@@ -68,13 +75,10 @@ export default function Edit({
 
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-6 py-10 sm:px-10 sm:py-14">
                 <Link
-                    href={route('workspaces.projects.tasks.index', {
-                        workspace: workspace.id,
-                        project: project.id,
-                    })}
+                    href={route('workspaces.projects.tasks.index', projectParameters)}
                     className="w-fit rounded-lg text-sm font-medium text-slate-500 transition hover:text-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
                 >
-                    ← {project.name}のタスク一覧へ戻る
+                    ← {project.name}の{returnToGantt ? 'ガント' : 'タスク一覧'}へ戻る
                 </Link>
 
                 <section>
@@ -168,51 +172,32 @@ export default function Edit({
                             </div>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
-                                <label htmlFor="task-assignee" className="text-sm font-medium text-slate-700">
-                                    担当者（任意）
-                                </label>
-                                <select
-                                    id="task-assignee"
-                                    name="assigned_to"
-                                    value={data.assigned_to}
-                                    onChange={(event) => setData('assigned_to', event.target.value)}
-                                    aria-invalid={Boolean(errors.assigned_to)}
-                                    className="mt-2 w-full rounded-xl border-slate-200 px-4 py-3 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                >
-                                    <option value="">未設定</option>
-                                    {members.map((member) => (
-                                        <option key={member.id} value={member.id}>
-                                            {member.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError message={errors.assigned_to} className="mt-2" />
-                            </div>
-                            <div>
-                                <label htmlFor="task-due-at" className="text-sm font-medium text-slate-700">
-                                    期限（任意）
-                                </label>
-                                <input
-                                    id="task-due-at"
-                                    name="due_at"
-                                    type="date"
-                                    value={data.due_at}
-                                    onChange={(event) => setData('due_at', event.target.value)}
-                                    aria-invalid={Boolean(errors.due_at)}
-                                    className="mt-2 w-full rounded-xl border-slate-200 px-4 py-3 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
-                                />
-                                <InputError message={errors.due_at} className="mt-2" />
-                            </div>
+                        <div>
+                            <label htmlFor="task-assignee" className="text-sm font-medium text-slate-700">
+                                担当者（任意）
+                            </label>
+                            <select
+                                id="task-assignee"
+                                name="assigned_to"
+                                value={data.assigned_to}
+                                onChange={(event) => setData('assigned_to', event.target.value)}
+                                aria-invalid={Boolean(errors.assigned_to)}
+                                className="mt-2 w-full rounded-xl border-slate-200 px-4 py-3 text-sm shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                            >
+                                <option value="">未設定</option>
+                                {members.map((member) => (
+                                    <option key={member.id} value={member.id}>
+                                        {member.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <InputError message={errors.assigned_to} className="mt-2" />
                         </div>
+                        <TaskScheduleFields dates={data} errors={errors} onChange={(field, value) => setData(field, value)} />
 
                         <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
                             <Link
-                                href={route('workspaces.projects.tasks.index', {
-                                    workspace: workspace.id,
-                                    project: project.id,
-                                })}
+                                href={route('workspaces.projects.tasks.index', projectParameters)}
                                 className="inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
                             >
                                 キャンセル
@@ -232,7 +217,7 @@ export default function Edit({
                         label="タスク"
                         name={task.title}
                         description="このタスクの担当、期限、進捗も削除されます。"
-                        href={route('workspaces.projects.tasks.destroy', [workspace.id, project.id, task.id])}
+                        href={route('workspaces.projects.tasks.destroy', taskParameters)}
                     />
                 )}
             </div>
