@@ -11,7 +11,9 @@ use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -91,13 +93,14 @@ class TaskController extends Controller
         ]);
     }
 
-    public function index(Workspace $workspace, Project $project): Response
+    public function index(Request $request, Workspace $workspace, Project $project): Response
     {
         Gate::authorize('viewAny', [Task::class, $project]);
 
         return Inertia::render('Tasks/Index', [
             'workspace' => $workspace->only(['id', 'name']),
             'project' => $project->only(['id', 'name', 'description']),
+            'view' => $request->query('view') === 'kanban' ? 'kanban' : 'list',
             'tasks' => $project->tasks()
                 ->with('assignee:id,name')
                 ->latest()
@@ -175,17 +178,38 @@ class TaskController extends Controller
         Project $project,
         Task $task,
     ): RedirectResponse {
-        $validated = $request->validated();
-        $completedAt = $validated['status'] === 'done'
-            ? ($task->completed_at ?? now())
-            : null;
-
-        $task->update([
-            ...$validated,
-            'completed_at' => $completedAt,
-        ]);
+        $this->saveTaskChanges($task, $request->validated());
 
         return to_route('workspaces.projects.tasks.index', [$workspace, $project])
             ->with('status', 'タスクを更新しました。');
+    }
+
+    public function updateStatus(Request $request, Workspace $workspace, Project $project, Task $task): RedirectResponse
+    {
+        Gate::authorize('update', $task);
+
+        $validated = $request->validate([
+            'status' => ['required', 'string', Rule::in(Task::STATUSES)],
+        ]);
+
+        $this->saveTaskChanges($task, $validated);
+
+        return to_route('workspaces.projects.tasks.index', [$workspace, $project, 'view' => 'kanban']);
+    }
+
+    /**
+     * @param  array{status: string, title?: string, description?: string|null, assigned_to?: int|null, priority?: string, due_at?: string|null}  $attributes
+     */
+    private function saveTaskChanges(Task $task, array $attributes): void
+    {
+        DB::transaction(function () use ($task, $attributes): void {
+            $lockedTask = Task::query()->lockForUpdate()->findOrFail($task->getKey());
+            $lockedTask->update([
+                ...$attributes,
+                'completed_at' => $attributes['status'] === 'done'
+                    ? ($lockedTask->completed_at ?? now())
+                    : null,
+            ]);
+        });
     }
 }

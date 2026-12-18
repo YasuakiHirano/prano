@@ -116,6 +116,11 @@ Route::put('/workspaces/{workspace}/projects/{project}/tasks/{task}', [TaskContr
     ->scopeBindings()
     ->name('workspaces.projects.tasks.update');
 
+Route::patch('/workspaces/{workspace}/projects/{project}/tasks/{task}/status', [TaskController::class, 'updateStatus'])
+    ->middleware(['auth', 'verified'])
+    ->scopeBindings()
+    ->name('workspaces.projects.tasks.status.update');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

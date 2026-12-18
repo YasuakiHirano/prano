@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Task;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class UpdateTaskRequest extends StoreTaskRequest
 {
@@ -33,7 +34,7 @@ class UpdateTaskRequest extends StoreTaskRequest
     {
         return [
             ...parent::rules(),
-            'status' => ['required', 'in:todo,in_progress,done'],
+            'status' => ['required', 'string', Rule::in(Task::STATUSES)],
         ];
     }
 }

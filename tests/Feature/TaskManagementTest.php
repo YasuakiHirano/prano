@@ -34,10 +34,19 @@ class TaskManagementTest extends TestCase
             ->component('Tasks/Index')
             ->where('workspace.name', 'My team')
             ->where('project.name', 'Release')
+            ->where('view', 'list')
             ->has('tasks', 1)
             ->where('tasks.0.title', 'Visible task')
             ->has('members', 1)
         );
+
+        $this->get(route('workspaces.projects.tasks.index', [$workspace, $project, 'view' => 'kanban']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tasks/Index')
+                ->where('view', 'kanban')
+                ->has('tasks', 1)
+                ->where('tasks.0.title', 'Visible task')
+                ->where('tasks.0.status', 'todo'));
     }
 
     public function test_workspace_member_can_create_a_task_with_an_assignee(): void
@@ -297,6 +306,67 @@ class TaskManagementTest extends TestCase
         $this->assertNull($task->fresh()->completed_at);
     }
 
+    public function test_member_can_move_a_kanban_card_without_changing_its_other_fields(): void
+    {
+        $this->freezeSecond();
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($user, ['role' => 'member']);
+        $project = $workspace->projects()->create(['name' => 'Release']);
+        $task = $project->tasks()->create([
+            'title' => 'Release notes',
+            'description' => 'Prepare the changelog.',
+            'priority' => 'high',
+            'assigned_to' => $user->id,
+            'due_at' => '2026-12-25',
+        ]);
+        $statusUrl = route('workspaces.projects.tasks.status.update', [$workspace, $project, $task]);
+        $boardUrl = route('workspaces.projects.tasks.index', [$workspace, $project, 'view' => 'kanban']);
+
+        $this->actingAs($user)->patch($statusUrl, [
+            'status' => 'done',
+            'title' => 'Unexpected title',
+            'assigned_to' => null,
+        ])->assertRedirect($boardUrl);
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $task->id,
+            'status' => 'done',
+            'completed_at' => now()->toDateTimeString(),
+            'title' => 'Release notes',
+            'description' => 'Prepare the changelog.',
+            'priority' => 'high',
+            'assigned_to' => $user->id,
+            'due_at' => '2026-12-25 00:00:00',
+        ]);
+        $completedAt = $task->fresh()->completed_at->toDateTimeString();
+
+        $this->travel(5)->minutes();
+        $this->patch($statusUrl, ['status' => 'done'])->assertRedirect($boardUrl);
+        $this->assertSame($completedAt, $task->fresh()->completed_at->toDateTimeString());
+
+        $this->patch($statusUrl, ['status' => 'in_progress'])->assertRedirect($boardUrl);
+        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'status' => 'in_progress', 'completed_at' => null]);
+
+        $this->patch($statusUrl, ['status' => 'todo'])->assertRedirect($boardUrl);
+        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'status' => 'todo', 'completed_at' => null]);
+    }
+
+    public function test_kanban_rejects_an_unknown_status(): void
+    {
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($user, ['role' => 'member']);
+        $project = $workspace->projects()->create(['name' => 'Release']);
+        $task = $project->tasks()->create(['title' => 'Release notes']);
+
+        $this->actingAs($user)
+            ->patch(route('workspaces.projects.tasks.status.update', [$workspace, $project, $task]), ['status' => 'archived'])
+            ->assertInvalid(['status']);
+
+        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'status' => 'todo']);
+    }
+
     public function test_non_member_cannot_update_a_task(): void
     {
         $user = User::factory()->create();
@@ -314,9 +384,12 @@ class TaskManagementTest extends TestCase
         );
 
         $response->assertNotFound();
+        $this->patch(route('workspaces.projects.tasks.status.update', [$workspace, $project, $task]), ['status' => 'done'])
+            ->assertNotFound();
         $this->assertDatabaseHas('tasks', [
             'id' => $task->id,
             'title' => 'Private task',
+            'status' => 'todo',
         ]);
     }
 
@@ -339,10 +412,13 @@ class TaskManagementTest extends TestCase
         );
 
         $response->assertNotFound();
+        $this->patch(route('workspaces.projects.tasks.status.update', [$workspace, $project, $task]), ['status' => 'done'])
+            ->assertNotFound();
         $this->assertDatabaseHas('tasks', [
             'id' => $task->id,
             'project_id' => $otherProject->id,
             'title' => 'Other task',
+            'status' => 'todo',
         ]);
     }
 }
