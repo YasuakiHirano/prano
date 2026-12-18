@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,6 +77,7 @@ class ProjectManagementTest extends TestCase
             ->component('Projects/Edit')
             ->where('workspace.name', 'Design team')
             ->where('project.name', 'Old project')
+            ->where('canDelete', false)
         );
     }
 
@@ -141,11 +144,49 @@ class ProjectManagementTest extends TestCase
         );
 
         $response->assertNotFound();
+        $this->delete(route('workspaces.projects.destroy', [$workspace, $project]))->assertNotFound();
         $this->assertDatabaseHas('projects', [
             'id' => $project->id,
             'workspace_id' => $otherWorkspace->id,
             'name' => 'Other project',
         ]);
+    }
+
+    public function test_owner_can_delete_a_project_and_its_tasks(): void
+    {
+        $owner = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($owner, ['role' => 'owner']);
+        $project = Project::factory()->for($workspace)->create();
+        $task = Task::factory()->for($project)->create();
+        $otherProject = Project::factory()->for($workspace)->create();
+        $otherTask = Task::factory()->for($otherProject)->create();
+
+        $this->actingAs($owner)->get(route('workspaces.projects.edit', [$workspace, $project]))
+            ->assertInertia(fn (Assert $page) => $page->where('canDelete', true));
+
+        $this->delete(route('workspaces.projects.destroy', [$workspace, $project]))
+            ->assertRedirectToRoute('dashboard')
+            ->assertSessionHas('status', 'プロジェクトを削除しました。');
+
+        $this->assertModelMissing($project);
+        $this->assertModelMissing($task);
+        $this->assertModelExists($otherProject);
+        $this->assertModelExists($otherTask);
+        $this->assertModelExists($workspace);
+    }
+
+    public function test_guest_and_member_cannot_delete_a_project(): void
+    {
+        $member = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($member, ['role' => 'member']);
+        $project = Project::factory()->for($workspace)->create();
+        $url = route('workspaces.projects.destroy', [$workspace, $project]);
+
+        $this->delete($url)->assertRedirectToRoute('login');
+        $this->actingAs($member)->delete($url)->assertNotFound();
+        $this->assertModelExists($project);
     }
 
     public function test_non_member_cannot_create_a_project_in_another_workspace(): void

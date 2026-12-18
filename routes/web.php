@@ -68,6 +68,10 @@ Route::put('/workspaces/{workspace}', [WorkspaceController::class, 'update'])
     ->middleware(['auth', 'verified'])
     ->name('workspaces.update');
 
+Route::delete('/workspaces/{workspace}', [WorkspaceController::class, 'destroy'])
+    ->middleware(['auth', 'verified'])
+    ->name('workspaces.destroy');
+
 Route::middleware(['auth', 'verified'])->prefix('/settings')->name('settings.')->group(function (): void {
     Route::get('/', [WorkspaceTransferController::class, 'index'])->name('index');
     Route::post('/import/preview', [WorkspaceTransferController::class, 'preview'])->name('import.preview');
@@ -103,6 +107,11 @@ Route::put('/workspaces/{workspace}/projects/{project}', [ProjectController::cla
     ->scopeBindings()
     ->name('workspaces.projects.update');
 
+Route::delete('/workspaces/{workspace}/projects/{project}', [ProjectController::class, 'destroy'])
+    ->middleware(['auth', 'verified'])
+    ->scopeBindings()
+    ->name('workspaces.projects.destroy');
+
 Route::get('/workspaces/{workspace}/projects/{project}/tasks', [TaskController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->scopeBindings()
@@ -126,6 +135,11 @@ Route::put('/workspaces/{workspace}/projects/{project}/tasks/{task}', [TaskContr
     ->middleware(['auth', 'verified'])
     ->scopeBindings()
     ->name('workspaces.projects.tasks.update');
+
+Route::delete('/workspaces/{workspace}/projects/{project}/tasks/{task}', [TaskController::class, 'destroy'])
+    ->middleware(['auth', 'verified'])
+    ->scopeBindings()
+    ->name('workspaces.projects.tasks.destroy');
 
 Route::patch('/workspaces/{workspace}/projects/{project}/tasks/{task}/status', [TaskController::class, 'updateStatus'])
     ->middleware(['auth', 'verified'])

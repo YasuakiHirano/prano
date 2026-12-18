@@ -49,4 +49,13 @@ class WorkspaceController extends Controller
 
         return to_route('dashboard')->with('status', 'ワークスペースを更新しました。');
     }
+
+    public function destroy(Workspace $workspace): RedirectResponse
+    {
+        Gate::authorize('delete', $workspace);
+
+        $workspace->delete();
+
+        return to_route('dashboard')->with('status', 'ワークスペースを削除しました。');
+    }
 }

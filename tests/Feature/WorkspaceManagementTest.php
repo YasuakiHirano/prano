@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -113,6 +116,41 @@ class WorkspaceManagementTest extends TestCase
         $response = $this->actingAs($user)->get(route('workspaces.edit', $workspace));
 
         $response->assertNotFound();
+    }
+
+    public function test_owner_can_delete_a_workspace_and_its_projects_tasks_and_invitations(): void
+    {
+        $owner = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($owner, ['role' => 'owner']);
+        $project = Project::factory()->for($workspace)->create();
+        $task = Task::factory()->for($project)->create();
+        $invitation = WorkspaceInvitation::factory()->for($workspace)->create(['invited_by' => $owner->id]);
+        $otherWorkspace = Workspace::factory()->create();
+
+        $this->actingAs($owner)->delete(route('workspaces.destroy', $workspace))
+            ->assertRedirectToRoute('dashboard')
+            ->assertSessionHas('status', 'ワークスペースを削除しました。');
+
+        $this->assertModelMissing($workspace);
+        $this->assertModelMissing($project);
+        $this->assertModelMissing($task);
+        $this->assertModelMissing($invitation);
+        $this->assertDatabaseMissing('workspace_user', ['workspace_id' => $workspace->id]);
+        $this->assertModelExists($otherWorkspace);
+        $this->assertModelExists($owner);
+    }
+
+    public function test_guest_and_member_cannot_delete_a_workspace(): void
+    {
+        $member = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($member, ['role' => 'member']);
+        $url = route('workspaces.destroy', $workspace);
+
+        $this->delete($url)->assertRedirectToRoute('login');
+        $this->actingAs($member)->delete($url)->assertNotFound();
+        $this->assertModelExists($workspace);
     }
 
     public function test_guest_cannot_create_a_workspace(): void

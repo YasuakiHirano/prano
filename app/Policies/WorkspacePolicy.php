@@ -25,6 +25,11 @@ class WorkspacePolicy
         return $isOwner ? Response::allow() : Response::denyAsNotFound();
     }
 
+    public function delete(User $user, Workspace $workspace): Response
+    {
+        return $this->update($user, $workspace);
+    }
+
     private function isMember(User $user, Workspace $workspace): bool
     {
         return $user->workspaces()->whereKey($workspace->getKey())->exists();

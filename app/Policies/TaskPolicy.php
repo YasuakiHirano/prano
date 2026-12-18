@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class TaskPolicy
 {
@@ -26,11 +27,26 @@ class TaskPolicy
 
     public function update(User $user, Task $task): Response
     {
-        $isMember = $user->workspaces()
-            ->whereHas('projects', fn (Builder $query) => $query->whereKey($task->project_id))
-            ->exists();
+        $isMember = $this->workspacesContainingTask($user, $task)->exists();
 
         return $isMember ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    public function delete(User $user, Task $task): Response
+    {
+        $workspaces = $this->workspacesContainingTask($user, $task);
+
+        if ($task->created_by !== $user->getKey()) {
+            $workspaces->wherePivot('role', 'owner');
+        }
+
+        return $workspaces->exists() ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    private function workspacesContainingTask(User $user, Task $task): BelongsToMany
+    {
+        return $user->workspaces()
+            ->whereHas('projects', fn (Builder $query) => $query->whereKey($task->project_id));
     }
 
     private function isMemberOfProjectWorkspace(User $user, Project $project): bool

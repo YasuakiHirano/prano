@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -235,7 +237,79 @@ class TaskManagementTest extends TestCase
             ->where('workspace.name', 'My team')
             ->where('project.name', 'Release')
             ->where('task.title', 'Update notes')
+            ->where('canDelete', false)
         );
+    }
+
+    public function test_workspace_owner_can_delete_one_task_and_return_to_its_list(): void
+    {
+        $owner = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($owner, ['role' => 'owner']);
+        $project = Project::factory()->for($workspace)->create();
+        $task = Task::factory()->for($project)->create();
+        $otherTask = Task::factory()->for($project)->create();
+
+        $this->actingAs($owner)->get(route('workspaces.projects.tasks.edit', [$workspace, $project, $task]))
+            ->assertInertia(fn (Assert $page) => $page->where('canDelete', true));
+
+        $this->delete(route('workspaces.projects.tasks.destroy', [$workspace, $project, $task]))
+            ->assertRedirectToRoute('workspaces.projects.tasks.index', [$workspace, $project])
+            ->assertSessionHas('status', 'タスクを削除しました。');
+
+        $this->assertModelMissing($task);
+        $this->assertModelExists($otherTask);
+        $this->assertModelExists($project);
+    }
+
+    public function test_workspace_member_can_delete_a_task_they_created(): void
+    {
+        $member = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($member, ['role' => 'member']);
+        $project = Project::factory()->for($workspace)->create();
+
+        $this->actingAs($member)->post(route('workspaces.projects.tasks.store', [$workspace, $project]), [
+            'title' => 'My task',
+            'priority' => 'normal',
+        ])->assertRedirectToRoute('workspaces.projects.tasks.index', [$workspace, $project]);
+        $task = $project->tasks()->sole();
+
+        $this->get(route('workspaces.projects.tasks.edit', [$workspace, $project, $task]))
+            ->assertInertia(fn (Assert $page) => $page->where('canDelete', true));
+
+        $this->delete(route('workspaces.projects.tasks.destroy', [$workspace, $project, $task]))
+            ->assertRedirectToRoute('workspaces.projects.tasks.index', [$workspace, $project]);
+        $this->assertModelMissing($task);
+    }
+
+    public function test_guest_and_non_creator_member_cannot_delete_a_task(): void
+    {
+        $member = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($member, ['role' => 'member']);
+        $project = Project::factory()->for($workspace)->create();
+        $task = Task::factory()->for($project)->create(['assigned_to' => $member->id]);
+        $url = route('workspaces.projects.tasks.destroy', [$workspace, $project, $task]);
+
+        $this->delete($url)->assertRedirectToRoute('login');
+        $this->actingAs($member)->delete($url)->assertNotFound();
+        $this->assertModelExists($task);
+    }
+
+    public function test_task_creator_cannot_delete_after_leaving_the_workspace(): void
+    {
+        $creator = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $workspace->members()->attach($creator, ['role' => 'member']);
+        $project = Project::factory()->for($workspace)->create();
+        $task = Task::factory()->for($project)->create(['created_by' => $creator->id]);
+        $workspace->members()->detach($creator);
+
+        $this->actingAs($creator)
+            ->delete(route('workspaces.projects.tasks.destroy', [$workspace, $project, $task]))
+            ->assertNotFound();
+        $this->assertModelExists($task);
     }
 
     public function test_workspace_member_can_update_a_task_and_completion_time(): void
@@ -413,6 +487,8 @@ class TaskManagementTest extends TestCase
 
         $response->assertNotFound();
         $this->patch(route('workspaces.projects.tasks.status.update', [$workspace, $project, $task]), ['status' => 'done'])
+            ->assertNotFound();
+        $this->delete(route('workspaces.projects.tasks.destroy', [$workspace, $project, $task]))
             ->assertNotFound();
         $this->assertDatabaseHas('tasks', [
             'id' => $task->id,

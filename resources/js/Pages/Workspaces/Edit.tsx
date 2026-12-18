@@ -1,3 +1,4 @@
+import DeleteResourceSection from '@/Components/DeleteResourceSection';
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -147,6 +148,13 @@ export default function Edit({ workspace, members, invitations }: { workspace: W
                         ))}
                     </div>
                 </section>
+
+                <DeleteResourceSection
+                    label="ワークスペース"
+                    name={workspace.name}
+                    description="このワークスペース内のプロジェクト、タスク、招待も削除されます。"
+                    href={route('workspaces.destroy', workspace.id)}
+                />
             </div>
         </AuthenticatedLayout>
     );

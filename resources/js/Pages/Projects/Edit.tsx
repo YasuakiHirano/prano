@@ -1,3 +1,4 @@
+import DeleteResourceSection from '@/Components/DeleteResourceSection';
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -18,9 +19,11 @@ type Project = {
 export default function Edit({
     workspace,
     project,
+    canDelete,
 }: {
     workspace: Workspace;
     project: Project;
+    canDelete: boolean;
 }) {
     const { data, setData, put, processing, errors } = useForm({
         name: project.name,
@@ -122,6 +125,15 @@ export default function Edit({
                         </div>
                     </form>
                 </section>
+
+                {canDelete && (
+                    <DeleteResourceSection
+                        label="プロジェクト"
+                        name={project.name}
+                        description="このプロジェクト内のタスクも削除されます。"
+                        href={route('workspaces.projects.destroy', [workspace.id, project.id])}
+                    />
+                )}
             </div>
         </AuthenticatedLayout>
     );

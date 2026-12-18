@@ -137,6 +137,7 @@ class TaskController extends Controller
         return Inertia::render('Tasks/Edit', [
             'workspace' => $workspace->only(['id', 'name']),
             'project' => $project->only(['id', 'name']),
+            'canDelete' => Gate::allows('delete', $task),
             'task' => [
                 'id' => $task->id,
                 'title' => $task->title,
@@ -195,6 +196,16 @@ class TaskController extends Controller
         $this->saveTaskChanges($task, $validated);
 
         return to_route('workspaces.projects.tasks.index', [$workspace, $project, 'view' => 'kanban']);
+    }
+
+    public function destroy(Workspace $workspace, Project $project, Task $task): RedirectResponse
+    {
+        Gate::authorize('delete', $task);
+
+        $task->delete();
+
+        return to_route('workspaces.projects.tasks.index', [$workspace, $project])
+            ->with('status', 'タスクを削除しました。');
     }
 
     /**
