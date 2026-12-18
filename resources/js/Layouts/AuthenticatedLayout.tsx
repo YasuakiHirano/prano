@@ -144,6 +144,9 @@ export default function Authenticated({
                                         >
                                             プロフィール
                                         </Dropdown.Link>
+                                        <Dropdown.Link href={route('settings.index')}>
+                                            設定
+                                        </Dropdown.Link>
                                         <Dropdown.Link
                                             href={route('logout')}
                                             method="post"
@@ -275,6 +278,9 @@ export default function Authenticated({
                         <div className="mt-3 space-y-1">
                             <ResponsiveNavLink href={route('profile.edit')} className="!border-transparent">
                                 プロフィール
+                            </ResponsiveNavLink>
+                            <ResponsiveNavLink href={route('settings.index')} className="!border-transparent">
+                                設定
                             </ResponsiveNavLink>
                             <ResponsiveNavLink
                                 method="post"

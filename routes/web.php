@@ -5,6 +5,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceController;
 use App\Http\Controllers\WorkspaceInvitationController;
+use App\Http\Controllers\WorkspaceTransferController;
 use App\Models\Task;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Application;
@@ -66,6 +67,16 @@ Route::get('/workspaces/{workspace}/edit', [WorkspaceController::class, 'edit'])
 Route::put('/workspaces/{workspace}', [WorkspaceController::class, 'update'])
     ->middleware(['auth', 'verified'])
     ->name('workspaces.update');
+
+Route::middleware(['auth', 'verified'])->prefix('/settings')->name('settings.')->group(function (): void {
+    Route::get('/', [WorkspaceTransferController::class, 'index'])->name('index');
+    Route::post('/import/preview', [WorkspaceTransferController::class, 'preview'])->name('import.preview');
+    Route::post('/import', [WorkspaceTransferController::class, 'import'])->name('import.store');
+});
+
+Route::get('/workspaces/{workspace}/transfer/export', [WorkspaceTransferController::class, 'export'])
+    ->middleware(['auth', 'verified'])
+    ->name('workspaces.transfer.export');
 
 Route::post('/workspaces/{workspace}/invitations', [WorkspaceInvitationController::class, 'store'])
     ->middleware(['auth', 'verified'])
